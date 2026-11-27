@@ -1,0 +1,35 @@
+package com.autoservice.service.notification;
+
+import com.autoservice.entity.Client;
+import com.autoservice.entity.Reminder;
+import com.autoservice.entity.Vehicle;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+
+/**
+ * Заготовка за Viber Business Messages API интеграция.
+ */
+@Slf4j
+@Component
+public class ViberNotificationSender implements NotificationSender {
+
+    @Value("${app.notifications.viber.provider-api-key:}")
+    private String apiKey;
+
+    @Override
+    public Reminder.Channel getChannel() {
+        return Reminder.Channel.VIBER;
+    }
+
+    @Override
+    public boolean send(Client client, Vehicle vehicle, String message) {
+        if (apiKey == null || apiKey.isBlank()) {
+            log.warn("Viber провайдър не е конфигуриран. Пропускам изпращане до {}", client.getPhone());
+            return false;
+        }
+        // TODO: реален call към Viber Business Messages REST API
+        log.info("[VIBER SIMULATION] До {}: {}", client.getPhone(), message);
+        return true;
+    }
+}
