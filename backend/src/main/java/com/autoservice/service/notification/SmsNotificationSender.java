@@ -31,7 +31,8 @@ public class SmsNotificationSender implements NotificationSender {
         }
         // TODO: тук се прави реалният HTTP заявка към SMS API, напр.:
         // webClient.post().uri(providerUrl)...body(...)...retrieve()...
-        log.info("[SMS SIMULATION] До {}: {}", client.getPhone(), message);
-        return true;
+        // докато няма реална интеграция, не отчитаме напомнянето като изпратено
+        log.warn("Sms изпращането още не е имплементирано. Нищо не е изпратено до {}", client.getPhone());
+        return false;
     }
 }

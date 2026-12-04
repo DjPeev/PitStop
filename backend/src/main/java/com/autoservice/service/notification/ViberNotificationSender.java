@@ -29,7 +29,8 @@ public class ViberNotificationSender implements NotificationSender {
             return false;
         }
         // TODO: реален call към Viber Business Messages REST API
-        log.info("[VIBER SIMULATION] До {}: {}", client.getPhone(), message);
-        return true;
+        // докато няма реална интеграция, не отчитаме напомнянето като изпратено
+        log.warn("Viber изпращането още не е имплементирано. Нищо не е изпратено до {}", client.getPhone());
+        return false;
     }
 }

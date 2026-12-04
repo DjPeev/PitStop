@@ -6,5 +6,5 @@ import java.util.List;
 
 public interface VehicleRepository extends JpaRepository<Vehicle, Long> {
     List<Vehicle> findByServiceCenterId(Long serviceCenterId);
-    List<Vehicle> findByClientId(Long clientId);
+    List<Vehicle> findByClientIdAndServiceCenterId(Long clientId, Long serviceCenterId);
 }

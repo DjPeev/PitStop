@@ -1,7 +1,10 @@
 package com.autoservice.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 /**
  * Потребител (служител/собственик на автосервиз), който влиза в системата.
@@ -19,11 +22,13 @@ public class User {
     private String email;
 
     @Column(nullable = false)
+    @JsonIgnore
     private String password; // BCrypt hash
 
     @Column(nullable = false)
     private String fullName;
 
+    @JdbcTypeCode(SqlTypes.VARCHAR) // не native enum: нова роля не изисква промяна на колоната
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     @Builder.Default
@@ -34,6 +39,6 @@ public class User {
     private ServiceCenter serviceCenter;
 
     public enum Role {
-        OWNER, EMPLOYEE, ROLE_ADMIN
+        OWNER, EMPLOYEE, ADMIN
     }
 }

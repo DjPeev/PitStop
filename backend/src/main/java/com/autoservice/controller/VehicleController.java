@@ -1,7 +1,7 @@
 package com.autoservice.controller;
 
 import com.autoservice.dto.VehicleDto;
-import com.autoservice.entity.Vehicle;
+import com.autoservice.dto.VehicleResponse;
 import com.autoservice.security.CustomUserDetails;
 import com.autoservice.service.VehicleService;
 import jakarta.validation.Valid;
@@ -20,22 +20,22 @@ public class VehicleController {
     private final VehicleService vehicleService;
 
     @GetMapping
-    public List<Vehicle> list(@AuthenticationPrincipal CustomUserDetails user,
+    public List<VehicleResponse> list(@AuthenticationPrincipal CustomUserDetails user,
                                @RequestParam(required = false) Long clientId) {
         if (clientId != null) {
-            return vehicleService.findByClient(clientId);
+            return vehicleService.findByClient(clientId, user.getServiceCenterId());
         }
         return vehicleService.findAll(user.getServiceCenterId());
     }
 
     @PostMapping
-    public ResponseEntity<Vehicle> create(@AuthenticationPrincipal CustomUserDetails user,
+    public ResponseEntity<VehicleResponse> create(@AuthenticationPrincipal CustomUserDetails user,
                                            @Valid @RequestBody VehicleDto dto) {
         return ResponseEntity.ok(vehicleService.create(dto, user.getServiceCenterId()));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<Vehicle> update(@AuthenticationPrincipal CustomUserDetails user,
+    public ResponseEntity<VehicleResponse> update(@AuthenticationPrincipal CustomUserDetails user,
                                            @PathVariable Long id,
                                            @Valid @RequestBody VehicleDto dto) {
         return ResponseEntity.ok(vehicleService.update(id, dto, user.getServiceCenterId()));

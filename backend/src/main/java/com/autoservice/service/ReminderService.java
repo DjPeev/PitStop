@@ -19,6 +19,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Централна логика за напомнянията:
@@ -55,25 +56,29 @@ public class ReminderService {
     }
 
     private void markOverdueReminders() {
-        List<Reminder> sent = reminderRepository.findByDueDateAndStatus(LocalDate.now().minusDays(1), Reminder.ReminderStatus.SENT);
-        // просрочени = SENT напомняния, чиято дата е минала и клиентът не се е върнал
-        for (Reminder r : sent) {
-            if (r.getDueDate().isBefore(LocalDate.now()) && !Boolean.TRUE.equals(r.getResultedInVisit())) {
-                r.setStatus(Reminder.ReminderStatus.OVERDUE);
-                reminderRepository.save(r);
-            }
-        }
+        // просрочени = SENT напомняния с минала дата, след които клиентът не се е върнал
+        reminderRepository.findByStatusAndDueDateBefore(Reminder.ReminderStatus.SENT, LocalDate.now())
+                .stream()
+                .filter(r -> !Boolean.TRUE.equals(r.getResultedInVisit()))
+                .forEach(r -> r.setStatus(Reminder.ReminderStatus.OVERDUE));
     }
 
     private void sendDueReminders() {
-        LocalDate threshold = LocalDate.now().plusDays(daysBefore);
+        LocalDate today = LocalDate.now();
+        // "до прага", а не "точно на датата" - така пропуснат ден (спрян сървър) се наваксва
+        reminderRepository
+                .findByStatusAndDueDateLessThanEqual(Reminder.ReminderStatus.PENDING, today.plusDays(daysBefore))
+                .stream()
+                .filter(r -> shouldStillSend(r, today))
+                .forEach(this::sendReminder);
+    }
 
-        List<Reminder> pending = reminderRepository.findByDueDateAndStatus(LocalDate.now(), Reminder.ReminderStatus.PENDING);
-        pending.addAll(reminderRepository.findByDueDateAndStatus(threshold, Reminder.ReminderStatus.PENDING));
-
-        for (Reminder reminder : pending) {
-            sendReminder(reminder);
-        }
+    /**
+     * Дали чакащо напомняне още си струва да се изпрати. Засега: винаги.
+     */
+    boolean shouldStillSend(Reminder reminder, LocalDate today) {
+        // ЗАДАЧА 7 от PLAN.md: реши какво става с PENDING напомняне, чийто падеж отдавна е минал
+        return true;
     }
 
     /**
@@ -106,6 +111,7 @@ public class ReminderService {
 
     // ---------- Данни за Dashboard ----------
 
+    @Transactional(readOnly = true)
     public DashboardResponse getDashboard(Long serviceCenterId) {
         List<Reminder> today = reminderRepository.findByServiceCenterIdAndStatus(serviceCenterId, Reminder.ReminderStatus.PENDING)
                 .stream().filter(r -> r.getDueDate().isEqual(LocalDate.now())).toList();
@@ -114,13 +120,16 @@ public class ReminderService {
                 .stream().filter(r -> r.getDueDate().isAfter(LocalDate.now())
                         && ChronoUnit.DAYS.between(LocalDate.now(), r.getDueDate()) <= 7).toList();
 
-        List<Reminder> overdue = reminderRepository.findByServiceCenterIdAndStatus(serviceCenterId, Reminder.ReminderStatus.OVERDUE);
+        List<Reminder> allOverdue = reminderRepository.findByServiceCenterIdAndStatus(serviceCenterId, Reminder.ReminderStatus.OVERDUE);
+        List<Reminder> sent = reminderRepository.findByServiceCenterIdAndStatus(serviceCenterId, Reminder.ReminderStatus.SENT);
 
-        long sentCount = reminderRepository.findByServiceCenterIdAndStatus(serviceCenterId, Reminder.ReminderStatus.SENT).size()
-                + reminderRepository.findByServiceCenterIdAndStatus(serviceCenterId, Reminder.ReminderStatus.OVERDUE).size();
+        // в списъка "просрочени" остават само тези, при които клиентът още не е идвал
+        List<Reminder> overdue = allOverdue.stream().filter(r -> !Boolean.TRUE.equals(r.getResultedInVisit())).toList();
 
-        long respondedCount = reminderRepository.findByServiceCenterIdAndStatus(serviceCenterId, Reminder.ReminderStatus.SENT)
-                .stream().filter(r -> Boolean.TRUE.equals(r.getResultedInVisit())).count();
+        long sentCount = sent.size() + allOverdue.size();
+
+        long respondedCount = Stream.concat(sent.stream(), allOverdue.stream())
+                .filter(r -> Boolean.TRUE.equals(r.getResultedInVisit())).count();
 
         long returningClients = respondedCount; // опростено: брой напомняния довели до посещение
 

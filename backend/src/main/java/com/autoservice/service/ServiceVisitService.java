@@ -1,6 +1,7 @@
 package com.autoservice.service;
 
 import com.autoservice.dto.ServiceVisitDto;
+import com.autoservice.dto.ServiceVisitResponse;
 import com.autoservice.entity.*;
 import com.autoservice.repository.ReminderRepository;
 import com.autoservice.repository.ServiceVisitRepository;
@@ -20,16 +21,20 @@ public class ServiceVisitService {
     private final VehicleRepository vehicleRepository;
     private final ReminderRepository reminderRepository;
 
-    public List<ServiceVisit> findByVehicle(Long vehicleId) {
-        return serviceVisitRepository.findByVehicleIdOrderByVisitDateDesc(vehicleId);
+    @Transactional(readOnly = true)
+    public List<ServiceVisitResponse> findByVehicle(Long vehicleId, Long serviceCenterId) {
+        return serviceVisitRepository.findByVehicleIdAndServiceCenterIdOrderByVisitDateDesc(vehicleId, serviceCenterId)
+                .stream().map(ServiceVisitResponse::from).toList();
     }
 
-    public List<ServiceVisit> findAll(Long serviceCenterId) {
-        return serviceVisitRepository.findByServiceCenterIdOrderByVisitDateDesc(serviceCenterId);
+    @Transactional(readOnly = true)
+    public List<ServiceVisitResponse> findAll(Long serviceCenterId) {
+        return serviceVisitRepository.findByServiceCenterIdOrderByVisitDateDesc(serviceCenterId)
+                .stream().map(ServiceVisitResponse::from).toList();
     }
 
     @Transactional
-    public ServiceVisit create(ServiceVisitDto dto, Long serviceCenterId) {
+    public ServiceVisitResponse create(ServiceVisitDto dto, Long serviceCenterId) {
         Vehicle vehicle = vehicleRepository.findById(dto.getVehicleId())
                 .orElseThrow(() -> new IllegalArgumentException("Автомобилът не е намерен"));
         if (!vehicle.getServiceCenter().getId().equals(serviceCenterId)) {
@@ -37,16 +42,15 @@ public class ServiceVisitService {
         }
 
         // проверка дали това посещение е резултат от активно напомняне (за статистика "върнали се клиенти")
-        boolean triggeredByReminder = !reminderRepository
-                .findByServiceCenterIdAndStatus(serviceCenterId, Reminder.ReminderStatus.SENT)
+        List<Reminder> answered = reminderRepository
+                .findByVehicleIdAndStatusIn(vehicle.getId(),
+                        List.of(Reminder.ReminderStatus.SENT, Reminder.ReminderStatus.OVERDUE))
                 .stream()
-                .filter(r -> r.getVehicle().getId().equals(vehicle.getId()))
-                .peek(r -> {
-                    r.setResultedInVisit(true);
-                    reminderRepository.save(r);
-                })
-                .toList()
-                .isEmpty();
+                .filter(r -> !Boolean.TRUE.equals(r.getResultedInVisit()))
+                .toList();
+        answered.forEach(r -> r.setResultedInVisit(true));
+        reminderRepository.saveAll(answered);
+        boolean triggeredByReminder = !answered.isEmpty();
 
         ServiceVisit visit = ServiceVisit.builder()
                 .visitDate(dto.getVisitDate())
@@ -83,6 +87,6 @@ public class ServiceVisitService {
             }
         }
 
-        return visit;
+        return ServiceVisitResponse.from(visit);
     }
 }

@@ -1,10 +1,11 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useCallback, useMemo } from "react";
 import {
   Wrench, Users, Car, Bell, Plus, Check, Clock, AlertTriangle,
   Calendar, Phone, Mail, MessageCircle, X, ChevronRight, RotateCcw,
   CalendarClock, CheckCircle2, ArrowRight
 } from "lucide-react";
-import api from "./api";
+import LoginScreen from "./ui/LoginScreen";
+import Dashboard from "./ui/Dashboard";
 
 /* ---------------------------------------------------------------
    PitStop — демо на бекенд логиката (в паметта, без реален сървър)
@@ -285,8 +286,6 @@ export default function App() {
   const seed = useMemo(buildSeedState, []);
   const [today, setToday] = useState(seed.today);
   const [token, setToken] = useState(localStorage.getItem("jwt_token"));
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
   const [clients, setClients] = useState([]);
   const [vehicles, setVehicles] = useState(SEED_VEHICLES);
   const [serviceTypes] = useState(SEED_SERVICE_TYPES);
@@ -306,87 +305,18 @@ export default function App() {
   const typesById = useMemo(() => Object.fromEntries(serviceTypes.map((t) => [t.id, t])), [serviceTypes]);
 
   /* ---- reminder engine: точно логиката от ReminderService ---- */
-// Извличане на клиенти само ако имаме валиден токен
-// Извличане на клиенти само ако имаме валиден токен
-  useEffect(() => {
-    if (token) {
-      api.get("/clients")
-        .then((response) => {
-          setClients(response.data);
-        })
-        .catch((error) => {
-          console.error("Грешка при зареждане на клиенти:", error);
-          if (error.response && error.response.status === 403) {
-            handleLogout(); // Ако токенът е изтекъл или невалиден
-          }
-        });
-    }
-  }, [token]);
-
-  // Функция за вход в системата
-  const handleLogin = async (e) => {
-    e.preventDefault();
-    try {
-      const response = await api.post("/auth/login", { email, password });
-      const jwt = response.data.token; // Взимаме токена от AuthResponse в бекенда
-      localStorage.setItem("jwt_token", jwt);
-      setToken(jwt);
-    } catch (error) {
-      alert("Грешно потребителско име или парола!");
-    }
+  const handleLogin = (jwt) => {
+    localStorage.setItem("jwt_token", jwt);
+    setToken(jwt);
   };
 
-  const handleLogout = () => {
+  const handleLogout = useCallback(() => {
     localStorage.removeItem("jwt_token");
     setToken(null);
-  };
+  }, []);
 
-  // АКО ПОТРЕБИТЕЛЯТ НЕ Е ВЛЕЗНАЛ - ПОКАЗВАМЕ САМО ЛОГИН ФОРМА
-  if (!token) {
-    return (
-      <div style={{ display: "flex", justifyContent: "center", alignItems: "center", height: "100vh", background: "#EEF0F0" }}>
-        <form onSubmit={handleLogin} style={{ background: "#fff", padding: 30, borderRadius: 8, boxShadow: "0 4px 12px rgba(0,0,0,0.1)", width: 320 }}>
-          <h2 style={{ marginBottom: 20, fontFamily: "sans-serif" }}>Вход в PitStop</h2>
-          <div style={{ marginBottom: 15 }}>
-            <label style={{ display: "block", fontSize: 12, marginBottom: 5, fontWeight: "bold" }}>Е-МАЙЛ име:</label>
-            <input 
-              type="email" 
-              value={email} 
-              onChange={(e) => setEmail(e.target.value)} 
-              style={{ width: "100%", padding: 8, boxSizing: "border-box", borderRadius: 4, border: "1px solid #ccc" }} 
-              required 
-            />
-          </div>
-          <div style={{ marginBottom: 20 }}>
-            <label style={{ display: "block", fontSize: 12, marginBottom: 5, fontWeight: "bold" }}>Парола:</label>
-            <input 
-              type="password" 
-              value={password} 
-              onChange={(e) => setPassword(e.target.value)} 
-              style={{ width: "100%", padding: 8, boxSizing: "border-box", borderRadius: 4, border: "1px solid #ccc" }} 
-              required 
-            />
-          </div>
-          <button type="submit" style={{ width: "100%", padding: 10, background: "#20262B", color: "#fff", border: "none", borderRadius: 4, fontWeight: "bold", cursor: "pointer" }}>
-            Влез
-          </button>
-        </form>
-      </div>
-    );
-  }
-
-  // АКО Е ВЛЕЗНАЛ - ТУК ПРОДЪЛЖАВА ТВОЯТ ОСНОВЕН ИНТЕРФЕЙС
-  return (
-    <div style={{ padding: 20, fontFamily: "sans-serif" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
-        <h1>Добре дошъл в PitStop!</h1>
-        <button onClick={handleLogout} style={{ padding: "8:px 15px", background: "#D6455A", color: "#fff", border: "none", borderRadius: 4, cursor: "pointer" }}>
-          Изход
-        </button>
-      </div>
-      <p>Успешно свързан с бекенда! Заредени клиенти: {clients.length}</p>
-    </div>
-  );
+  if (!token) return <LoginScreen onLogin={handleLogin} />;
+  return <Dashboard onLogout={handleLogout} />;
 
   function runSchedulerFor(dateRef, remindersList) {
     const reminderDaysBefore = 7;

@@ -21,17 +21,19 @@ Spring Boot REST API за система за клиенти и автомати
    CREATE DATABASE autoservice_db CHARACTER SET utf8mb4;
    ```
 
-2. Настрой environment променливите (или директно в `application.yml`):
-   ```bash
-   export DB_USERNAME=root
-   export DB_PASSWORD=your_password
-   export JWT_SECRET=some_long_random_secret_min_32_chars
-   export MAIL_USERNAME=your_email@gmail.com
-   export MAIL_PASSWORD=your_app_password
-   export CORS_ORIGIN=http://localhost:5173
+2. Задай тайните. Или чрез файл `backend/application-local.yml` (в `.gitignore` е):
+   ```yaml
+   spring:
+     datasource:
+       password: 'твоята_парола'
+   app:
+     jwt:
+       secret: 'случаен низ, поне 32 байта'
    ```
+   или чрез environment променливи: `DB_PASSWORD` и `JWT_SECRET` (задължителни), по желание
+   `DB_URL`, `DB_USERNAME`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_HEALTH_ENABLED`, `CORS_ORIGIN`.
 
-3. Стартирай:
+3. Стартирай от папка `backend/`:
    ```bash
    mvn spring-boot:run
    ```
@@ -65,21 +67,26 @@ Spring Boot REST API за система за клиенти и автомати
 - `GET /api/service-visits` (или `?vehicleId=`)
 - `POST /api/service-visits` — при подаден `nextServiceDate` автоматично се създава ново напомняне
 
+### Администрация (само роля `ADMIN`)
+- `GET /api/admin/service-centers` — списък на всички сервизи
+- `GET /api/admin/service-centers/{id}` — всички данни на един сервиз (само четене)
+- `GET /api/me` — текущият потребител (за всеки влязъл)
+
 ### Dashboard
 - `GET /api/dashboard` — днешни/предстоящи/просрочени напомняния + статистика
 
 ## Логика на напомнянията
 
 `ReminderService` съдържа `@Scheduled(cron = "0 0 8 * * *")` задача, която всеки ден в 08:00:
-1. маркира просрочени напомняния (SENT, чиято дата е минала без клиентът да се е върнал),
-2. изпраща PENDING напомняния за днес и за `app.notifications.reminder-days-before` дни напред,
+1. маркира просрочени напомняния (SENT с минала дата, без последвало посещение),
+2. изпраща всички PENDING напомняния с падеж до `app.notifications.reminder-days-before` дни напред (вкл. пропуснатите),
 3. опитва последователно през наличните канали: Email → SMS → Viber (първият успешен спира веригата).
 
 Всеки канал е отделна имплементация на `NotificationSender` интерфейса
 (`EmailNotificationSender`, `SmsNotificationSender`, `ViberNotificationSender`)
 — лесно се добавя нов канал или се сменя доставчик, без да се пипа бизнес логиката.
 
-**Забележка:** SMS и Viber в момента са заготовки (logging симулация) — трябва да
+**Забележка:** SMS и Viber в момента са заготовки и не отчитат изпращане — трябва да
 попълниш реален HTTP call към избрания от теб доставчик (Twilio, българска SMS
 шлюз услуга, Viber Business Messages API и т.н.) и да зададеш `SMS_API_KEY` /
 `VIBER_API_KEY`.

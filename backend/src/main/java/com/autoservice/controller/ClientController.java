@@ -1,7 +1,7 @@
 package com.autoservice.controller;
 
 import com.autoservice.dto.ClientDto;
-import com.autoservice.entity.Client;
+import com.autoservice.dto.ClientResponse;
 import com.autoservice.security.CustomUserDetails;
 import com.autoservice.service.ClientService;
 import jakarta.validation.Valid;
@@ -20,7 +20,7 @@ public class ClientController {
     private final ClientService clientService;
 
     @GetMapping
-    public List<Client> list(@AuthenticationPrincipal CustomUserDetails user,
+    public List<ClientResponse> list(@AuthenticationPrincipal CustomUserDetails user,
                               @RequestParam(required = false) String query) {
         if (query != null && !query.isBlank()) {
             return clientService.search(user.getServiceCenterId(), query);
@@ -29,13 +29,13 @@ public class ClientController {
     }
 
     @PostMapping
-    public ResponseEntity<Client> create(@AuthenticationPrincipal CustomUserDetails user,
+    public ResponseEntity<ClientResponse> create(@AuthenticationPrincipal CustomUserDetails user,
                                           @Valid @RequestBody ClientDto dto) {
         return ResponseEntity.ok(clientService.create(dto, user.getServiceCenterId()));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<Client> update(@AuthenticationPrincipal CustomUserDetails user,
+    public ResponseEntity<ClientResponse> update(@AuthenticationPrincipal CustomUserDetails user,
                                           @PathVariable Long id,
                                           @Valid @RequestBody ClientDto dto) {
         return ResponseEntity.ok(clientService.update(id, dto, user.getServiceCenterId()));

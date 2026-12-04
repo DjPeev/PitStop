@@ -1,32 +1,42 @@
 package com.autoservice.service;
 
 import com.autoservice.dto.VehicleDto;
+import com.autoservice.dto.VehicleResponse;
 import com.autoservice.entity.Client;
 import com.autoservice.entity.ServiceCenter;
 import com.autoservice.entity.Vehicle;
 import com.autoservice.repository.ClientRepository;
+import com.autoservice.repository.ReminderRepository;
+import com.autoservice.repository.ServiceVisitRepository;
 import com.autoservice.repository.VehicleRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
 @Service
 @RequiredArgsConstructor
+@Transactional
 public class VehicleService {
 
     private final VehicleRepository vehicleRepository;
     private final ClientRepository clientRepository;
+    private final ServiceVisitRepository serviceVisitRepository;
+    private final ReminderRepository reminderRepository;
 
-    public List<Vehicle> findAll(Long serviceCenterId) {
-        return vehicleRepository.findByServiceCenterId(serviceCenterId);
+    @Transactional(readOnly = true)
+    public List<VehicleResponse> findAll(Long serviceCenterId) {
+        return vehicleRepository.findByServiceCenterId(serviceCenterId).stream().map(VehicleResponse::from).toList();
     }
 
-    public List<Vehicle> findByClient(Long clientId) {
-        return vehicleRepository.findByClientId(clientId);
+    @Transactional(readOnly = true)
+    public List<VehicleResponse> findByClient(Long clientId, Long serviceCenterId) {
+        return vehicleRepository.findByClientIdAndServiceCenterId(clientId, serviceCenterId)
+                .stream().map(VehicleResponse::from).toList();
     }
 
-    public Vehicle create(VehicleDto dto, Long serviceCenterId) {
+    public VehicleResponse create(VehicleDto dto, Long serviceCenterId) {
         Client client = clientRepository.findById(dto.getClientId())
                 .orElseThrow(() -> new IllegalArgumentException("Клиентът не е намерен"));
         if (!client.getServiceCenter().getId().equals(serviceCenterId)) {
@@ -44,10 +54,10 @@ public class VehicleService {
                 .serviceCenter(ServiceCenter.builder().id(serviceCenterId).build())
                 .build();
 
-        return vehicleRepository.save(vehicle);
+        return VehicleResponse.from(vehicleRepository.save(vehicle));
     }
 
-    public Vehicle update(Long id, VehicleDto dto, Long serviceCenterId) {
+    public VehicleResponse update(Long id, VehicleDto dto, Long serviceCenterId) {
         Vehicle vehicle = getOwned(id, serviceCenterId);
         vehicle.setPlateNumber(dto.getPlateNumber());
         vehicle.setMake(dto.getMake());
@@ -57,11 +67,18 @@ public class VehicleService {
         if (dto.getEstimatedYearlyMileage() != null) {
             vehicle.setEstimatedYearlyMileage(dto.getEstimatedYearlyMileage());
         }
-        return vehicleRepository.save(vehicle);
+        return VehicleResponse.from(vehicleRepository.save(vehicle));
     }
 
     public void delete(Long id, Long serviceCenterId) {
-        vehicleRepository.delete(getOwned(id, serviceCenterId));
+        deleteWithHistory(getOwned(id, serviceCenterId));
+    }
+
+    /** Трие автомобила заедно с напомнянията и посещенията му. Собствеността се проверява от извикващия. */
+    void deleteWithHistory(Vehicle vehicle) {
+        reminderRepository.deleteByVehicleId(vehicle.getId());
+        serviceVisitRepository.deleteByVehicleId(vehicle.getId());
+        vehicleRepository.delete(vehicle);
     }
 
     private Vehicle getOwned(Long id, Long serviceCenterId) {

@@ -1,7 +1,7 @@
 package com.autoservice.controller;
 
 import com.autoservice.dto.ServiceVisitDto;
-import com.autoservice.entity.ServiceVisit;
+import com.autoservice.dto.ServiceVisitResponse;
 import com.autoservice.security.CustomUserDetails;
 import com.autoservice.service.ServiceVisitService;
 import jakarta.validation.Valid;
@@ -20,16 +20,16 @@ public class ServiceVisitController {
     private final ServiceVisitService serviceVisitService;
 
     @GetMapping
-    public List<ServiceVisit> list(@AuthenticationPrincipal CustomUserDetails user,
+    public List<ServiceVisitResponse> list(@AuthenticationPrincipal CustomUserDetails user,
                                     @RequestParam(required = false) Long vehicleId) {
         if (vehicleId != null) {
-            return serviceVisitService.findByVehicle(vehicleId);
+            return serviceVisitService.findByVehicle(vehicleId, user.getServiceCenterId());
         }
         return serviceVisitService.findAll(user.getServiceCenterId());
     }
 
     @PostMapping
-    public ResponseEntity<ServiceVisit> create(@AuthenticationPrincipal CustomUserDetails user,
+    public ResponseEntity<ServiceVisitResponse> create(@AuthenticationPrincipal CustomUserDetails user,
                                                 @Valid @RequestBody ServiceVisitDto dto) {
         return ResponseEntity.ok(serviceVisitService.create(dto, user.getServiceCenterId()));
     }
